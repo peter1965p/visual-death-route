@@ -1,0 +1,24 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="referrer" content="origin">
+<style>/*CSS*/
+html,body,#k{height:100%;margin:0;background:#252833}
+body.dunkel .leaflet-tile{filter:invert(1) hue-rotate(180deg) brightness(1.25) contrast(.9)}
+</style><script>/*JS*/</script></head><body><div id="k"></div><script>
+const k=L.map('k').setView([51.2,8.4],6);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap-Mitwirkende · Route: OSRM'}).addTo(k);
+let ebene=L.layerGroup().addTo(k);
+function zeigen(linie,punkte,meldungen){
+  ebene.clearLayers();
+  L.polyline(linie,{color:'#1c1e24',weight:9,opacity:.9}).addTo(ebene);
+  const weg=L.polyline(linie,{color:'#f5a623',weight:5}).addTo(ebene);
+  punkte.forEach((p,i)=>{const t=document.createElement('span');t.textContent=p.text;
+    L.circleMarker([p.lat,p.lon],{radius:8,color:'#1c1e24',weight:3,fillOpacity:1,
+      fillColor:i==0?'#39ff14':(i==punkte.length-1?'#f0716a':'#5aa0e6')}).bindTooltip(t).addTo(ebene)});
+  (meldungen||[]).forEach(m=>{const t=document.createElement('span');
+    t.textContent=m.titel+(m.minuten?' +'+m.minuten+' min':'');
+    const zeichen={closure:'⛔',anschluss:'↪️',warning:'⚠️',roadworks:'🚧'}[m.art];
+    L.marker(m.punkt,{icon:L.divIcon({className:'',html:'<div style="font-size:18px">'+zeichen+'</div>',iconSize:[22,22]})})
+      .bindTooltip(t).addTo(ebene)});
+  k.invalidateSize(); k.fitBounds(weg.getBounds(),{padding:[30,30]});
+}
+function dunkel(an){document.body.classList.toggle('dunkel',an)}
+</script></body></html>
