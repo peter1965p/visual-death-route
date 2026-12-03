@@ -67,6 +67,27 @@ def gemessener_verbrauch(tankungen: list[dict]) -> float | None:
     return sum(t["liter"] for t in gueltig) / km * 100 if km else None
 
 
+def betrag(t: dict) -> float:
+    """Bezahlter Betrag einer Tankung: der von der Quittung, bei alten Einträgen Liter × Preis."""
+    wert = t.get("betrag")
+    return float(wert) if wert is not None else round(t.get("liter", 0) * t.get("preis", 0), 2)
+
+
+def auswertung(tankungen: list[dict]) -> dict:
+    """{Jahr: {Monat: {"anzahl", "liter", "betrag"}}}, in Cent summiert, damit nichts durch Rundung verrutscht."""
+    aus: dict = {}
+    for t in tankungen:
+        jahr, monat = int(t["datum"][:4]), int(t["datum"][5:7])
+        m = aus.setdefault(jahr, {}).setdefault(monat, {"anzahl": 0, "liter": 0.0, "cent": 0})
+        m["anzahl"] += 1
+        m["liter"] += t.get("liter", 0)
+        m["cent"] += round(betrag(t) * 100)
+    for monate in aus.values():
+        for m in monate.values():
+            m["betrag"] = m.pop("cent") / 100
+    return aus
+
+
 def google_link(punkte: list[tuple[float, float]]) -> str:
     """Route für Google Maps (Handy): Start, Ziel und höchstens neun Zwischenstopps."""
     if len(punkte) < 2:

@@ -9,7 +9,7 @@ from PySide6.QtCore import QDate, QObject, QRunnable, Qt, QThreadPool, QUrl, Sig
 from PySide6.QtGui import QGuiApplication, QImage, QPixmap
 from PySide6.QtWebEngineCore import QWebEnginePage, QWebEngineProfile
 from PySide6.QtWebEngineWidgets import QWebEngineView
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QDateEdit, QDialog, QDoubleSpinBox, QFormLayout, QFrame,
+from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QHeaderView, QTableWidget, QTableWidgetItem, QDateEdit, QDialog, QDoubleSpinBox, QFormLayout, QFrame,
                                QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QPushButton, QScrollArea, QTabWidget,
                                QVBoxLayout, QWidget)
 
@@ -33,6 +33,8 @@ QTabWidget::pane { border: none; }
 QTabBar::tab { padding: 8px 16px; border-bottom: 2px solid transparent; color: #9a9eab; }
 QTabBar::tab:selected { color: #f5a623; border-bottom-color: #f5a623; }
 QListWidget::item:selected { background: #2c303b; color: #f5a623; }
+QTableWidget { background: #1d1f26; border: 1px solid #383b47; border-radius: 8px; }
+QHeaderView::section { background: #252833; color: #5aa0e6; border: none; padding: 5px 8px; font-weight: 700; }
 """
 
 
@@ -73,6 +75,35 @@ def zahl(von, bis, wert, endung, stellen=1, schritt=1.0):
     z.setSingleStep(schritt)
     z.setValue(wert)
     return z
+
+
+MONATE = ("Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember")
+
+
+def deutsch(wert: float) -> str:
+    return f"{wert:,.2f}".replace(",", " ").replace(".", ",").replace(" ", ".")
+
+
+def tabelle(kopf) -> QTableWidget:
+    t = QTableWidget(0, len(kopf))
+    t.setHorizontalHeaderLabels(kopf)
+    t.verticalHeader().hide()
+    t.setShowGrid(False)
+    t.setEditTriggers(QAbstractItemView.NoEditTriggers)
+    t.setSelectionMode(QAbstractItemView.NoSelection)
+    t.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
+    t.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
+    return t
+
+
+def fuellen(t: QTableWidget, zeilen):
+    t.setRowCount(len(zeilen))
+    for z, zeile in enumerate(zeilen):
+        for s, text in enumerate(zeile):
+            feld = QTableWidgetItem(text)
+            if s:
+                feld.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
+            t.setItem(z, s, feld)
 
 
 class Fenster(QWidget):
@@ -206,9 +237,15 @@ class Fenster(QWidget):
         self.t_liter = zahl(0, 200, 0, " l", 2)
         self.t_km = zahl(0, 3000, 0, " km", 0, 10)
         self.t_preis = zahl(0.5, 4, 1.55, " €/l", 3, 0.01)
+        self.t_betrag = zahl(0, 1000, 0, " €", 2)
         self.t_ort = QLineEdit(placeholderText="z. B. Wasserbillig")
-        for text, feld in (("Datum", self.datum), ("Getankt (voll)", self.t_liter), ("km seit letztem Voll", self.t_km),
-                           ("Preis", self.t_preis), ("Ort", self.t_ort)):
+        # Liter und Preis ergeben den Betrag; wer den Betrag von der Quittung eintippt, bekommt den Preis passend gerechnet
+        self.t_liter.valueChanged.connect(self.betrag_rechnen)
+        self.t_preis.valueChanged.connect(self.betrag_rechnen)
+        self.t_betrag.valueChanged.connect(self.preis_rechnen)
+        for text, feld in (("Datum", self.datum), ("Getankt", self.t_liter), ("km seit letztem Voll", self.t_km),
+                           ("Preis je Liter", self.t_preis), ("Bezahlt (Quittung)", self.t_betrag),
+                           ("Ort", self.t_ort)):
             form.addRow(text, feld)
         t.addLayout(form)
         knopf(t, "Tankung eintragen", self.tankung_speichern, "primaer")
@@ -219,6 +256,21 @@ class Fenster(QWidget):
         self.buch = QListWidget()
         t.addWidget(self.buch, 1)
         knopf(t, "Ausgewählte Tankung löschen", lambda: self.entfernen(self.buch))
+
+        # ---- Kosten: Monate und Jahre
+        k = blatt("Kosten")
+        self.jahr = QComboBox()
+        self.jahr.currentIndexChanged.connect(lambda *_: self.kosten_zeigen())
+        k.addWidget(self.jahr)
+        self.summe = QLabel(objectName="preisschild")
+        self.summe.setWordWrap(True)
+        k.addWidget(self.summe)
+        k.addWidget(QLabel("Monate", objectName="gedimmt"))
+        self.monate = tabelle(("Monat", "Mal", "Liter", "Bezahlt"))
+        k.addWidget(self.monate, 3)
+        k.addWidget(QLabel("Alle Jahre", objectName="gedimmt"))
+        self.jahre = tabelle(("Jahr", "Mal", "Liter", "Bezahlt"))
+        k.addWidget(self.jahre, 1)
 
         zeile = QHBoxLayout()
         self.k_abgleich = knopf(zeile, "⇅ Mit PostgreSQL abgleichen", self.abgleichen, "zweit")
@@ -308,10 +360,51 @@ class Fenster(QWidget):
         self.buch.clear()
         for kennung, t in sorted(self.speicher.alle("tankung"), key=lambda e: e[1]["datum"], reverse=True):
             tag = dt.date.fromisoformat(t["datum"]).strftime("%d.%m.%Y")
-            eintrag = QListWidgetItem(f"{tag}   {t['liter']:.2f} l   {t['km']:.0f} km   {t['preis']:.3f} €   {t['ort']}")
+            km = f"   {t['km']:.0f} km" if t.get("km") else ""
+            eintrag = QListWidgetItem(f"{tag}   {deutsch(rechnen.betrag(t))} €   {deutsch(t['liter'])} l{km}   {t['ort']}")
             eintrag.setData(Qt.UserRole, kennung)
             self.buch.addItem(eintrag)
+        self.kosten_fuellen()
         self.rechnen_neu()
+
+    def kosten_fuellen(self):
+        self.auswertung = rechnen.auswertung([t for _, t in self.speicher.alle("tankung")])
+        heute = dt.date.today().year
+        vorher = self.jahr.currentData() or heute
+        self.jahr.blockSignals(True)
+        self.jahr.clear()
+        for j in sorted(set(self.auswertung) | {heute}, reverse=True):
+            self.jahr.addItem(str(j), j)
+        self.jahr.setCurrentIndex(max(0, self.jahr.findData(vorher)))
+        self.jahr.blockSignals(False)
+        alle = []
+        for j in sorted(self.auswertung, reverse=True):
+            m = self.auswertung[j].values()
+            alle.append((str(j), str(sum(x["anzahl"] for x in m)), deutsch(sum(x["liter"] for x in m)),
+                         deutsch(sum(x["betrag"] for x in m)) + " €"))
+        fuellen(self.jahre, alle)
+        self.kosten_zeigen()
+
+    def kosten_zeigen(self):
+        jahr, heute = self.jahr.currentData(), dt.date.today()
+        monate = self.auswertung.get(jahr, {})
+        fuellen(self.monate, [(MONATE[m - 1], str(w["anzahl"]), deutsch(w["liter"]), deutsch(w["betrag"]) + " €")
+                              for m, w in sorted(monate.items())])
+        text = f"{jahr}: {deutsch(sum(w['betrag'] for w in monate.values()))} €"
+        if jahr == heute.year:
+            text = f"{MONATE[heute.month - 1]}: {deutsch(monate.get(heute.month, {}).get('betrag', 0))} €\n" + text
+        self.summe.setText(text)
+
+    def betrag_rechnen(self, *_):
+        self.t_betrag.blockSignals(True)
+        self.t_betrag.setValue(round(self.t_liter.value() * self.t_preis.value(), 2))
+        self.t_betrag.blockSignals(False)
+
+    def preis_rechnen(self, wert):
+        if self.t_liter.value() > 0 and wert > 0:
+            self.t_preis.blockSignals(True)
+            self.t_preis.setValue(wert / self.t_liter.value())
+            self.t_preis.blockSignals(False)
 
     def fahrzeug_merken(self):
         self.speicher.setzen("fahrzeug", {
@@ -524,7 +617,7 @@ class Fenster(QWidget):
             return self.status.setText("Wie viele Liter waren es?")
         self.speicher.setzen("tankung", {
             "datum": self.datum.date().toString(Qt.ISODate), "liter": self.t_liter.value(), "km": self.t_km.value(),
-            "preis": self.t_preis.value(), "ort": self.t_ort.text().strip()})
+            "preis": self.t_preis.value(), "betrag": round(self.t_betrag.value(), 2), "ort": self.t_ort.text().strip()})
         self.t_liter.setValue(0)
         self.t_km.setValue(0)
         self.laden()

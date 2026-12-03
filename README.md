@@ -40,6 +40,7 @@ Braucht Python 3.12 oder neuer.
 - Karte (OpenStreetMap), Route mit Zwischenstopps, hin und zurück
 - Mehrere Wege zur Auswahl (OSRM und Valhalla) mit Kilometern, Zeit und Preis
 - Fahrtkosten A → B als Spanne aus deinem Verbrauch (von/bis), dazu der Preis mit günstigerem Sprit
+- **Tankkosten:** Quittung eintragen (Liter und bezahlter Betrag), Reiter „Kosten“ mit Summen je Monat und Jahr
 - Spritkosten und Reichweite, voreingestellt: Audi A4 B5 1.6 (Richtwerte, mit dem Tankbuch nachmessen)
 - Verkehrsmeldungen der Autobahn GmbH (Sperrungen, Stau, Baustellen) in Fahrtrichtung – nur deutsche Autobahnen
 - Fahrweise-Vorschlag: um 100, 120 oder 140 mit Zeit und Kosten

@@ -21,7 +21,8 @@ create or replace view ziele as
     from eintraege where art = 'ziel' and not geloescht;
 create or replace view tankungen as
     select (daten->>'datum')::date as datum, (daten->>'liter')::numeric as liter, (daten->>'km')::numeric as km,
-           (daten->>'preis')::numeric as preis_je_liter, daten->>'ort' as ort
+           (daten->>'preis')::numeric as preis_je_liter, daten->>'ort' as ort,
+           coalesce((daten->>'betrag')::numeric, round((daten->>'liter')::numeric * (daten->>'preis')::numeric, 2)) as betrag
     from eintraege where art = 'tankung' and not geloescht;
 """
 

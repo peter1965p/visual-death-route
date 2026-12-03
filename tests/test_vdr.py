@@ -115,3 +115,19 @@ def test_fahrweise_auswahl(qapp, tmp_path):
     assert f.fahrweise.currentIndex() == 0 and f._mitte() == 7
     g = Fenster(daten.Speicher(tmp_path), karte=False, abgleich=False)
     assert g.fahrweise.currentIndex() == g.fahrweise_route.currentIndex() == 0
+
+
+def test_kosten_je_monat_und_jahr(qapp, tmp_path):
+    t = [{"datum": "2026-11-27", "liter": 51.32, "preis": 1.55},  # alter Eintrag ohne Betrag
+         {"datum": "2026-12-01", "liter": 40, "preis": 1.75, "betrag": 70.01},
+         {"datum": "2026-12-02", "liter": 10, "preis": 1.7, "betrag": 17.0},
+         {"datum": "2027-01-05", "liter": 20, "preis": 2.0, "betrag": 40.0}]
+    a = rechnen.auswertung(t)
+    assert a[2026][11]["betrag"] == 79.55 and a[2026][12] == {"anzahl": 2, "liter": 50, "betrag": 87.01}
+    assert a[2027][1]["betrag"] == 40.0
+    f = Fenster(daten.Speicher(tmp_path), karte=False, abgleich=False)
+    f.t_liter.setValue(40)
+    f.t_betrag.setValue(68.0)
+    assert abs(f.t_preis.value() - 1.7) < 0.001 and f.t_betrag.value() == 68.0
+    f.tankung_speichern()
+    assert f.monate.rowCount() == 1 and f.monate.item(0, 3).text() == "68,00 €" and f.jahre.rowCount() == 1
