@@ -13,7 +13,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QHeaderV
                                QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QPushButton, QScrollArea, QTabWidget,
                                QVBoxLayout, QWidget)
 
-from . import daten, netz, rechnen, verkehr
+from . import __version__, update_ui, daten, netz, rechnen, verkehr
 
 KARTE = Path(__file__).parent / "karte"
 STIL = """
@@ -276,6 +276,7 @@ class Fenster(QWidget):
         self.k_abgleich = knopf(zeile, "⇅ Mit PostgreSQL abgleichen", self.abgleichen, "zweit")
         self.dunkel = QCheckBox("Dunkle Karte")
         zeile.addWidget(self.dunkel)
+        knopf(zeile, f"⟳ Version {__version__}", lambda: update_ui.suchen(self, self.status.setText, laut=True), "zweit")
         s.addLayout(zeile)
 
         alles = QHBoxLayout(self)

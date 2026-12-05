@@ -74,3 +74,7 @@ Karte: [Leaflet](https://leafletjs.com) (BSD, liegt bei). Tests: `venv/bin/pytho
 ## Lizenz
 
 MIT
+
+## Updates
+
+Beim Start sucht das Programm nach einer neueren Version, eingespielt wird erst nach deiner Zustimmung, danach startet es neu. Von Hand: Knopf „⟳ Version“. Ein Git-Ordner wird nur vorwärts aktualisiert, eigene Änderungen bleiben unangetastet.
